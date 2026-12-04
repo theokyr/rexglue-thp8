@@ -1,0 +1,21 @@
+name: Build rexglue-sdk mac-arm64
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build-platform.yaml
+    with:
+      platform: mac-arm64
+      ref: ${{ github.ref }}
+      publish_mode: ${{ github.ref_type == 'tag' && 'release' || 'artifact' }}
+      artifact_name: mac-arm64
+    secrets: inherit

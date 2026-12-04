@@ -1,0 +1,9 @@
+rexglue-thp8 is licensed as ReXGlue: BSD 3-Clause, see LICENSE (copyright Tom Clay, with portions from the Xenia project, copyright
+Ben Vanik and Xenia project contributors). Third-party code keeps its own licence:
+
+- thirdparty/disasm is GPL-2.0-or-later and is not covered by LICENSE. Project8Native release binaries do not link it.
+- thirdparty/FFmpeg is the LGPL-2.1-or-later fork at https://github.com/wmarti/FFmpeg (commit pinned by the submodule).
+- thirdparty/pe/pe_image.h (Microsoft) and thirdparty/dxbc/DXBCChecksum.cpp (AMD) are inherited from upstream with no licence grant
+  of their own. DXBCChecksum.cpp is compiled only with the D3D12 backend, which Project8Native release builds do not use.
+- thirdparty/excrypt: BSD 3-Clause (emoose); its DES code is based on cppDES (MIT), its MD5 code on Brad Conte's public-domain
+  crypto-algorithms, fp61.hpp is BSD 3-Clause (Chris Taylor), and its SHA-2 code is Brian Gladman's (licence in the file).
