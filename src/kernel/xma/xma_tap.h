@@ -29,6 +29,11 @@ class XmaTapSettings final : public SettingOwner {
   REX_SETTING(bool, pcm, true, "Also write each XMA context's decoded PCM", kStartupOnly);
   REX_SETTING(f64, max_seconds, 900.0, "Longest WAV the tap writes, in seconds", Range{1.0, 7200.0},
               kStartupOnly);
+  REX_SETTING(bool, legacy_output_valid, false,
+              "A/B only: clear a context's output valid bit whenever its output read and write "
+              "offsets are equal after a Work, even when that Work wrote nothing (the behaviour "
+              "before the fill-only fix; replays the stale ring to the title)",
+              kStartupOnly);
 };
 
 XmaTapSettings& GetXmaTapSettings();
@@ -41,6 +46,7 @@ inline constexpr const char* kXmaTapLegend =
     "after c=output read offset d=error_status | in: id=context a=input read offset (bits) b=current "
     "buffer c=buffer0 valid d=buffer1 valid (before Work) | xma_err: id=context a=code (1 send 2 "
     "receive 3 invalid packet 4 no bits 5 zero output blocks) | cb: id=client a=callback us | "
-    "gsubmit: id=client";
+    "gsubmit: id=client | ovalid: id=context a=bytes written by this Work b=output offset (read == "
+    "write after it) c=1 if the output valid bit was cleared d=1 if the ring was filled";
 
 }  // namespace rex::kernel

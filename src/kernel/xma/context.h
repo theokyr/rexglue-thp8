@@ -220,7 +220,14 @@ class XMAContext {
    * @param data The context data.
    */
   void Decode(XMA_CONTEXT_DATA* data);
-  void Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data);
+  /** Writes the next subframes of the current frame to the output ring; returns the bytes written. */
+  u32 Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data);
+  /**
+   * Clears the output valid bit when this Work filled the output ring (write caught up with read).
+   * Equal offsets after a Work that wrote nothing are an empty ring, and the bit stays set.
+   */
+  void UpdateOutputBufferValid(XMA_CONTEXT_DATA* data, const memory::RingBuffer& output_rb,
+                               u32 written);
   void UpdateLoopStatus(XMA_CONTEXT_DATA* data);
   void ClearLocked(XMA_CONTEXT_DATA* data);
   /**

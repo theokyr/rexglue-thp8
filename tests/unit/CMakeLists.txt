@@ -212,6 +212,7 @@ add_executable(
   kernel/apu_test.cpp
   kernel/xma_decoder_test.cpp
   kernel/xma_invalid_input_test.cpp
+  kernel/xma_output_valid_test.cpp
   kernel/title_context_test.cpp
   kernel/recompiled_module_test.cpp
   ui/bind_test.cpp

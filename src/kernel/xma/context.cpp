@@ -130,8 +130,9 @@ bool XMAContext::Work() {
     if (current_frame_remaining_subframes_ == 0) {
       return true;
     }
-    Consume(&output_rb, &data);
+    const u32 written = Consume(&output_rb, &data);
     data.output_buffer_write_offset = output_rb.GetWriteOffset() / kOutputBytesPerBlock;
+    UpdateOutputBufferValid(&data, output_rb, written);
     tap_work();
     StoreContextMerged(data, initial_data, context_ptr);
     return true;
@@ -146,9 +147,10 @@ bool XMAContext::Work() {
     return true;
   }
 
+  u32 written = 0;
   while (remaining_subframe_blocks_in_output_buffer_ >= minimum_subframe_decode_count) {
     Decode(&data);
-    Consume(&output_rb, &data);
+    written += Consume(&output_rb, &data);
 
     if (!data.IsAnyInputBufferValid() || data.error_status == 4) {
       break;
@@ -156,10 +158,7 @@ bool XMAContext::Work() {
   }
 
   data.output_buffer_write_offset = output_rb.GetWriteOffset() / kOutputBytesPerBlock;
-
-  if (output_rb.IsEmpty()) {
-    data.output_buffer_valid = 0;
-  }
+  UpdateOutputBufferValid(&data, output_rb, written);
 
   tap_work();
   StoreContextMerged(data, initial_data, context_ptr);
@@ -444,9 +443,33 @@ void XMAContext::StoreContextMerged(const XMA_CONTEXT_DATA& data,
   fresh.Store(context_ptr);
 }
 
-void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data) {
-  if (!current_frame_remaining_subframes_) {
+void XMAContext::UpdateOutputBufferValid(XMA_CONTEXT_DATA* data,
+                                         const memory::RingBuffer& output_rb, u32 written) {
+  // THP8: the output ring is full when the write offset has caught up with the read offset, and
+  // the hardware says so by clearing the output valid bit: the title reads "read == write, not
+  // valid" as a full ring and "read == write, valid" as an empty one (FMOD Ex's XMA reader takes
+  // the whole ring in the first case). Equal offsets after a Work that wrote nothing mean the ring
+  // is still empty - the title drained it and the input is starved or finished. Clearing the bit
+  // there told the title the ring was full, so it played the stale ring again, and again on every
+  // kick while the input stayed dry: the last few blocks of a sound replayed as a buzz (issues #7
+  // and #16). Only a Work that filled the ring clears the bit.
+  if (!output_rb.IsEmpty()) {
     return;
+  }
+  const bool filled = written > 0;
+  const bool clear = filled || GetXmaTapSettings().legacy_output_valid.Get();
+  if (XmaTap::Instance().IsOpen()) {
+    XmaTap::Instance().Event("ovalid", GetID(), written, data->output_buffer_write_offset,
+                             clear ? 1 : 0, filled ? 1 : 0);
+  }
+  if (clear) {
+    data->output_buffer_valid = 0;
+  }
+}
+
+u32 XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data) {
+  if (!current_frame_remaining_subframes_) {
+    return 0;
   }
 
   if (loop_frame_output_limit_ > 0) {
@@ -456,7 +479,7 @@ void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* 
       remaining_subframe_blocks_in_output_buffer_ -= data->output_buffer_padding;
       current_frame_remaining_subframes_ = 0;
       loop_frame_output_limit_ = 0;
-      return;
+      return 0;
     }
   }
 
@@ -509,6 +532,7 @@ void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* 
 
   remaining_subframe_blocks_in_output_buffer_ -= subframes_to_write + headroom;
   current_frame_remaining_subframes_ -= subframes_to_write;
+  return static_cast<u32>(std::max<i8>(subframes_to_write, 0)) * kOutputBytesPerBlock;
 }
 
 int XMAContext::PrepareDecoder(int sample_rate, bool is_two_channel) {
